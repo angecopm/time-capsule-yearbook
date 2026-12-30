@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Time Capsule Yearbook</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: #f6f1e7; color: #333; line-height: 1.6; padding: 20px; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  header { text-align: center; margin: 10px 0 24px; }
+  header h1 { font-size: 30px; letter-spacing: 1px; }
+  header p { color: #888; font-size: 14px; margin-top: 4px; }
+  section { background: #fff; border-radius: 14px; padding: 20px; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  h2 { font-size: 18px; margin-bottom: 12px; }
+  h2 span { font-size: 13px; color: #999; font-weight: normal; margin-left: 6px; }
+  textarea { width: 100%; min-height: 70px; border: 1px solid #ddd; border-radius: 10px; padding: 10px; font-size: 15px; resize: vertical; font-family: inherit; }
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  label { font-size: 14px; color: #666; }
+  input[type="date"] { border: 1px solid #ddd; border-radius: 8px; padding: 7px 10px; font-size: 14px; }
+  button { border: none; border-radius: 10px; padding: 9px 18px; font-size: 15px; cursor: pointer; background: #e8a33d; color: #fff; }
+  button:hover { opacity: .9; }
+  button.ghost { background: #f0ede6; color: #666; }
+  .capsule { border: 1px solid #eee; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .capsule .meta { font-size: 13px; color: #999; }
+  .capsule .text { font-size: 16px; margin-top: 6px; white-space: pre-wrap; }
+  .capsule.sealed { background: #faf8f2; }
+  .capsule.opened { border-color: #e8a33d; }
+  .countdown { color: #e8a33d; font-weight: bold; }
+  .mood-btns { display: flex; gap: 12px; }
+  .mood-btns button { flex: 1; font-size: 18px; padding: 14px 0; background: #f0ede6; color: #333; }
+  .mood-btns button.sel-happy { background: #ffe08a; }
+  .mood-btns button.sel-ok { background: #d6e4ff; }
+  .mood-btns button.sel-sad { background: #e3d5f5; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
+  .cal .wd { text-align: center; font-size: 12px; color: #aaa; padding: 4px 0; }
+  .cal .day { aspect-ratio: 1; border-radius: 8px; background: #f7f5f0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; }
+  .cal .day.today { outline: 2px solid #e8a33d; }
+  .cal .day.selected { outline: 2px solid #333; }
+  .cal .day .dot { font-size: 15px; line-height: 1; margin-top: 2px; }
+  .cal .day.empty { background: transparent; cursor: default; }
+  .stats { display: flex; gap: 10px; margin-top: 12px; }
+  .stat { flex: 1; text-align: center; background: #faf8f2; border-radius: 10px; padding: 10px 0; }
+  .stat b { font-size: 22px; display: block; }
+  .stat span { font-size: 13px; color: #888; }
+  .muted { color: #999; font-size: 13px; }
+  .nav { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; flex-wrap: wrap; }
+  .nav button { background: #fff; color: #666; border: 1px solid #e5e0d3; }
+  .nav button.active { background: #333; color: #fff; border-color: #333; }
+  footer { text-align: center; color: #aaa; font-size: 12px; margin-top: 8px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>⏳ Time Capsule Yearbook</h1>
+    <p>Seal one line a month for your future self · Log one mood a day</p>
+  </header>
+
+  <div class="nav">
+    <button id="tabCapsule" class="active" onclick="showTab('capsule')">📮 Time Capsules</button>
+    <button id="tabMood" onclick="showTab('mood')">😊 Mood Calendar</button>
+    <button id="tabYear" onclick="showTab('year')">📖 Yearbook</button>
+  </div>
+
+  <!-- Capsules -->
+  <div id="view-capsule">
+    <section>
+      <h2>Write a new capsule</h2>
+      <textarea id="capsuleText" placeholder="Write a prediction for next month, or something to tell your future self…"></textarea>
+      <div class="row">
+        <label>Open date</label>
+        <input type="date" id="capsuleDate">
+        <button onclick="sealCapsule()">Seal capsule</button>
+      </div>
+      <p class="muted" style="margin-top:8px">Defaults to the 1st of next month. Once sealed, you can't see what's inside until the open date.</p>
+    </section>
+    <section>
+      <h2>My capsules</h2>
+      <div id="capsuleList"></div>
+    </section>
+  </div>
+
+  <!-- Mood -->
+  <div id="view-mood" class="hidden">
+    <section>
+      <h2>How are you feeling today?<span id="moodDateLabel"></span></h2>
+      <div class="mood-btns">
+        <button id="btn-happy" onclick="setMood('happy')">😄 Happy</button>
+        <button id="btn-ok" onclick="setMood('ok')">😐 Okay</button>
+        <button id="btn-sad" onclick="setMood('sad')">😢 Sad</button>
+      </div>
+      <p class="muted" style="margin-top:8px">Tap any day on the calendar to log a mood for that day.</p>
+      <div class="row">
+        <button class="ghost" onclick="changeMonth(-1)">← Previous month</button>
+        <b id="calTitle" style="flex:1;text-align:center"></b>
+        <button class="ghost" onclick="changeMonth(1)">Next month →</button>
+      </div>
+      <div class="cal" id="calendar"></div>
+      <div class="stats">
+        <div class="stat"><b id="statHappy">0</b><span>😄 Happy</span></div>
+        <div class="stat"><b id="statOk">0</b><span>😐 Okay</span></div>
+        <div class="stat"><b id="statSad">0</b><span>😢 Sad</span></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Yearbook -->
+  <div id="view-year" class="hidden">
+    <section>
+      <h2><span id="yearTitle"></span> Yearbook</h2>
+      <div id="yearMoodSummary"></div>
+      <h2 style="margin-top:18px">Opened capsules</h2>
+      <div id="yearCapsules"></div>
+    </section>
+    <section>
+      <h2>Your data</h2>
+      <p class="muted">All your data stays in your own browser. It is never uploaded to any server.</p>
+      <div class="row">
+        <button class="ghost" onclick="exportData()">Export backup</button>
+        <button class="ghost" onclick="document.getElementById('importFile').click()">Import backup</button>
+        <input type="file" id="importFile" accept=".json" class="hidden" onchange="importData(event)">
+      </div>
+    </section>
+  </div>
+
+  <footer>Time Capsule Yearbook · Open-source mini tool · MIT License</footer>
+</div>
+
+<script>
+const MOODS = { happy: '😄', ok: '😐', sad: '😢' };
+const MOOD_NAMES = { happy: 'Happy', ok: 'Okay', sad: 'Sad' };
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+function load(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
+  catch (e) { return fallback; }
+}
+function save(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+
+let capsules = load('tcy_capsules', []);
+let moods = load('tcy_moods', {}); // { 'YYYY-MM-DD': 'happy' | 'ok' | 'sad' }
+
+let calYear, calMonth, selectedDate;
+(function init() {
+  const now = new Date();
+  calYear = now.getFullYear(); calMonth = now.getMonth();
+  selectedDate = todayStr();
+  // Default open date: the 1st of next month
+  const d = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  document.getElementById('capsuleDate').value = toStr(d);
+  renderAll();
+})();
+
+function toStr(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function todayStr() { return toStr(new Date()); }
+function parseDate(s) { const p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+
+function showTab(name) {
+  ['capsule', 'mood', 'year'].forEach(function (t) {
+    document.getElementById('view-' + t).classList.toggle('hidden', t !== name);
+    document.getElementById('tab' + t[0].toUpperCase() + t.slice(1)).classList.toggle('active', t === name);
+  });
+  renderAll();
+}
+
+function sealCapsule() {
+  const text = document.getElementById('capsuleText').value.trim();
+  const date = document.getElementById('capsuleDate').value;
+  if (!text) { alert('Write something first'); return; }
+  if (!date) { alert('Pick an open date'); return; }
+  capsules.unshift({ id: Date.now(), text: text, openDate: date, createdAt: todayStr(), opened: false });
+  save('tcy_capsules', capsules);
+  document.getElementById('capsuleText').value = '';
+  renderAll();
+  alert('Capsule sealed, opens on ' + date + ' 🔒');
+}
+
+function openCapsule(id) {
+  const c = capsules.find(function (x) { return x.id === id; });
+  if (!c) return;
+  if (todayStr() < c.openDate) { alert('Not open yet, wait a little longer ⏳'); return; }
+  c.opened = true;
+  save('tcy_capsules', capsules);
+  renderAll();
+}
+
+function deleteCapsule(id) {
+  if (!confirm('Delete this capsule?')) return;
+  capsules = capsules.filter(function (x) { return x.id !== id; });
+  save('tcy_capsules', capsules);
+  renderAll();
+}
+
+function daysLeft(openDate) {
+  return Math.ceil((parseDate(openDate) - new Date()) / 86400000);
+}
+
+function renderCapsules() {
+  const list = document.getElementById('capsuleList');
+  if (!capsules.length) { list.innerHTML = '<p class="muted">No capsules yet. Write your first one.</p>'; return; }
+  list.innerHTML = capsules.map(function (c) {
+    const canOpen = todayStr() >= c.openDate;
+    if (c.opened || canOpen) {
+      return '<div class="capsule opened">'
+        + '<div class="meta">📮 Sealed ' + c.createdAt + ' · Opens ' + c.openDate + '</div>'
+        + '<div class="text">' + escapeHtml(c.text) + '</div>'
+        + '<div class="row"><button class="ghost" onclick="deleteCapsule(' + c.id + ')">Delete</button></div>'
+        + '</div>';
+    }
+    return '<div class="capsule sealed">'
+      + '<div class="meta">🔒 Sealed ' + c.createdAt + ' · Opens ' + c.openDate + '</div>'
+      + '<div class="text">This capsule is sealed. Opens in <span class="countdown">' + daysLeft(c.openDate) + ' days</span>.</div>'
+      + '<div class="row"><button class="ghost" onclick="deleteCapsule(' + c.id + ')">Delete</button></div>'
+      + '</div>';
+  }).join('');
+}
+
+function setMood(mood) {
+  moods[selectedDate] = mood;
+  save('tcy_moods', moods);
+  renderMood();
+}
+
+function changeMonth(delta) {
+  calMonth += delta;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderMood();
+}
+
+function renderMood() {
+  document.getElementById('moodDateLabel').textContent = ' (' + selectedDate + ')';
+  ['happy', 'ok', 'sad'].forEach(function (m) {
+    document.getElementById('btn-' + m).className = moods[selectedDate] === m ? 'sel-' + m : '';
+  });
+  document.getElementById('calTitle').textContent = MONTH_NAMES[calMonth] + ' ' + calYear;
+  const first = new Date(calYear, calMonth, 1);
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const startWd = (first.getDay() + 6) % 7; // week starts on Monday
+  let html = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (w) { return '<div class="wd">' + w + '</div>'; }).join('');
+  for (let i = 0; i < startWd; i++) html += '<div class="day empty"></div>';
+  let happy = 0, ok = 0, sad = 0;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = calYear + '-' + String(calMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    const m = moods[ds];
+    if (m === 'happy') happy++; else if (m === 'ok') ok++; else if (m === 'sad') sad++;
+    const cls = 'day' + (ds === todayStr() ? ' today' : '') + (ds === selectedDate ? ' selected' : '');
+    html += '<div class="' + cls + '" onclick="selectDay(\'' + ds + '\')">' + d
+      + '<span class="dot">' + (m ? MOODS[m] : '') + '</span></div>';
+  }
+  document.getElementById('calendar').innerHTML = html;
+  document.getElementById('statHappy').textContent = happy;
+  document.getElementById('statOk').textContent = ok;
+  document.getElementById('statSad').textContent = sad;
+}
+
+function selectDay(ds) { selectedDate = ds; renderMood(); }
+
+function renderYear() {
+  const year = new Date().getFullYear();
+  document.getElementById('yearTitle').textContent = year;
+  let happy = 0, ok = 0, sad = 0;
+  Object.keys(moods).forEach(function (ds) {
+    if (ds.indexOf(String(year)) !== 0) return;
+    if (moods[ds] === 'happy') happy++;
+    else if (moods[ds] === 'ok') ok++;
+    else if (moods[ds] === 'sad') sad++;
+  });
+  const total = happy + ok + sad;
+  document.getElementById('yearMoodSummary').innerHTML = total
+    ? '<p>You logged ' + total + ' days of moods this year: 😄 Happy ' + happy + ' days, 😐 Okay ' + ok + ' days, 😢 Sad ' + sad + ' days.</p>'
+    : '<p class="muted">No moods logged this year yet. Go to the mood calendar and log today.</p>';
+  const opened = capsules.filter(function (c) { return c.opened || todayStr() >= c.openDate; });
+  document.getElementById('yearCapsules').innerHTML = opened.length
+    ? opened.map(function (c) {
+        return '<div class="capsule opened"><div class="meta">📮 Sealed ' + c.createdAt + ' · Opens ' + c.openDate + '</div>'
+          + '<div class="text">' + escapeHtml(c.text) + '</div></div>';
+      }).join('')
+    : '<p class="muted">No opened capsules yet.</p>';
+}
+
+function renderAll() { renderCapsules(); renderMood(); renderYear(); }
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify({ capsules: capsules, moods: moods }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'time-capsule-yearbook-backup.json';
+  a.click();
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function () {
+    try {
+      const data = JSON.parse(reader.result);
+      if (Array.isArray(data.capsules)) { capsules = data.capsules; save('tcy_capsules', capsules); }
+      if (data.moods) { moods = data.moods; save('tcy_moods', moods); }
+      renderAll();
+      alert('Import successful');
+    } catch (e) { alert('Import failed, wrong file format'); }
+  };
+  reader.readAsText(file);
+}
+</script>
+</body>
+</html>
