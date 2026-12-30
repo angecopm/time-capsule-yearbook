@@ -117,7 +117,7 @@
     <section>
       <h2><span id="yearTitle"></span> Yearbook</h2>
       <div id="yearMoodSummary"></div>
-      <h2 style="margin-top:18px">Opened capsules</h2>
+      <h2 style="margin-top:18px">Month by month</h2>
       <div id="yearCapsules"></div>
     </section>
     <section>
@@ -270,23 +270,45 @@ function renderYear() {
   const year = new Date().getFullYear();
   document.getElementById('yearTitle').textContent = year;
   let happy = 0, ok = 0, sad = 0;
+  const months = {}; // 'YYYY-MM' -> { happy, ok, sad, capsules: [] }
+  function monthBucket(ym) {
+    if (!months[ym]) months[ym] = { happy: 0, ok: 0, sad: 0, capsules: [] };
+    return months[ym];
+  }
   Object.keys(moods).forEach(function (ds) {
     if (ds.indexOf(String(year)) !== 0) return;
-    if (moods[ds] === 'happy') happy++;
-    else if (moods[ds] === 'ok') ok++;
-    else if (moods[ds] === 'sad') sad++;
+    const b = monthBucket(ds.slice(0, 7));
+    if (moods[ds] === 'happy') { happy++; b.happy++; }
+    else if (moods[ds] === 'ok') { ok++; b.ok++; }
+    else if (moods[ds] === 'sad') { sad++; b.sad++; }
   });
   const total = happy + ok + sad;
   document.getElementById('yearMoodSummary').innerHTML = total
     ? '<p>You logged ' + total + ' days of moods this year: 😄 Happy ' + happy + ' days, 😐 Okay ' + ok + ' days, 😢 Sad ' + sad + ' days.</p>'
     : '<p class="muted">No moods logged this year yet. Go to the mood calendar and log today.</p>';
   const opened = capsules.filter(function (c) { return c.opened || todayStr() >= c.openDate; });
-  document.getElementById('yearCapsules').innerHTML = opened.length
-    ? opened.map(function (c) {
-        return '<div class="capsule opened"><div class="meta">📮 Sealed ' + c.createdAt + ' · Opens ' + c.openDate + '</div>'
-          + '<div class="text">' + escapeHtml(c.text) + '</div></div>';
+  opened.forEach(function (c) {
+    if (c.createdAt.indexOf(String(year)) !== 0) return;
+    monthBucket(c.createdAt.slice(0, 7)).capsules.push(c);
+  });
+  const keys = Object.keys(months).sort();
+  document.getElementById('yearCapsules').innerHTML = keys.length
+    ? keys.map(function (ym) {
+        const b = months[ym];
+        const parts = ym.split('-');
+        const title = MONTH_NAMES[+parts[1] - 1] + ' ' + parts[0];
+        const moodLine = (b.happy + b.ok + b.sad)
+          ? '<p class="muted">😄 Happy ' + b.happy + ' · 😐 Okay ' + b.ok + ' · 😢 Sad ' + b.sad + '</p>'
+          : '<p class="muted">No moods logged this month.</p>';
+        const caps = b.capsules.length
+          ? b.capsules.map(function (c) {
+              return '<div class="capsule opened"><div class="meta">📮 Sealed ' + c.createdAt + ' · Opens ' + c.openDate + '</div>'
+                + '<div class="text">' + escapeHtml(c.text) + '</div></div>';
+            }).join('')
+          : '<p class="muted">No opened capsules this month.</p>';
+        return '<h2 style="margin-top:18px">' + title + '</h2>' + moodLine + caps;
       }).join('')
-    : '<p class="muted">No opened capsules yet.</p>';
+    : '<p class="muted">Nothing in the yearbook yet. Log a mood or seal a capsule to start.</p>';
 }
 
 function renderAll() { renderCapsules(); renderMood(); renderYear(); }
